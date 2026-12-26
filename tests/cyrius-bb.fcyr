@@ -3,11 +3,6 @@
 # (fixed-seed xorshift), so a failure reproduces. Exits 1 on any violated
 # invariant; a crash fails the run too.
 
-# thread_local: manual-include stdlib module (cyrius 6.3.x) — the
-# auto-prepended sigil references thread_local_*; include it so the
-# build does not fatal on a reachable undefined function.
-include "lib/thread_local.cyr"
-
 include "src/save.cyr"
 include "src/input.cyr"
 
@@ -69,7 +64,7 @@ fn fz_check_decode(buf, len): i64 {
 fn fz_seal(plain, plen, out, cap): i64 {
     var mac[32];
     hmac_sha256(save_key(), strlen(save_key()), plain, plen, &mac);
-    var clen = compress(FORMAT_ZLIB, plain, plen, out + 40, cap - 40);
+    var clen = zlib_compress(plain, plen, out + 40, cap - 40);
     if (clen < 0) { return clen; }
     memcpy(out, "CYBB", 4);
     memcpy(out + 4, &mac, 32);

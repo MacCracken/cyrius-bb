@@ -58,7 +58,7 @@ Shipped: parallax background (`render_bg` — depth zones + far/near vertical-ba
 
 ### M4 — Audio pass (v0.5.0) — ✅ shipped 2026-05-26
 
-- `src/audio.cyr` — sound effects ~~via shravan~~ **self-rolled** (shravan has no consumable bundle + ALSA/Pulse need FFI; see [note 001](../architecture/001-no-ffi-audio.md)): paddle-ball blip, brick-destroy chirp, wall-bounce thud, ball-lost blip, game-over sting, level-complete arpeggio
+- `src/audio.cyr` — sound effects ~~via shravan~~ **self-rolled** (at the time shravan had no consumable bundle and ALSA was thought to need FFI; see [note 001](../architecture/001-no-ffi-audio.md)): paddle-ball blip, brick-destroy chirp, wall-bounce thud, ball-lost blip, game-over sting, level-complete arpeggio
 - Era-spirit synthesis: square wave (`synth_tone`, freq + amplitude sweep), unsigned 8-bit mono PCM — no sampled audio. Faithful to Breakout's 1976 square beeps
 - `src/sound.cyr` — best-effort OSS `/dev/dsp` sink; `audio_write_wav` + `programs/audio_demo.cyr` make the SFX hearable without a device
 - Mute toggle ('m')
@@ -68,8 +68,8 @@ Shipped: parallax background (`render_bg` — depth zones + far/near vertical-ba
 **Acceptance**: audio adds to the feel without demanding attention. Playtest confirms the SFX rhythm matches the gameplay rhythm.
 
 **Carried forward** (not blocking):
-- **Slot-loaded music deferred** — `.ogg` needs an OGG decoder, infeasible without FFI/a decoder crate. If revisited it will be WAV. The SFX-focused acceptance does not depend on music.
-- **Audible playback** needs an OSS device (`padsp` shim on modern desktops) — build-verified only, like `/dev/fb0`. WAV dumps are the always-works verification path. SFX *feel* + a possible voice mixer want a console ear. *(Since superseded: the sink moved to ALSA via vani-core at 0.8.0. A 2026-09-26 hardware probe found it had never played: the codec refused the 8-bit mono format. The unreleased fix renders 48 kHz S16 stereo and recovers the stream between cues. The console ear is still owed; see [note 001](../architecture/001-no-ffi-audio.md).)*
+- **Slot-loaded music deferred** — not blocked on a decoder any more: shravan 2.12.7 decodes Opus in Ogg, MP3 and FLAC in pure Cyrius (not Vorbis). Left to do here: a decision to take that dependency (its own ADR), a mixer, and original music. The SFX-focused acceptance does not depend on it. See [note 001](../architecture/001-no-ffi-audio.md).
+- **Audible playback** needs an OSS device (`padsp` shim on modern desktops) — build-verified only, like `/dev/fb0`. WAV dumps are the always-works verification path. SFX *feel* + a possible voice mixer want a console ear. *(Since superseded: the sink moved to ALSA via vani-core at 0.8.0. A 2026-09-26 hardware probe found it had never played: the codec refused the 8-bit mono format. The fix, shipped in 0.8.4, renders 48 kHz S16 stereo and recovers the stream between cues. The console ear is still owed; see [note 001](../architecture/001-no-ffi-audio.md).)*
 
 ### M5 — High-score persistence (v0.6.0) — ✅ shipped 2026-05-26
 
@@ -78,13 +78,13 @@ Shipped: parallax background (`render_bg` — depth zones + far/near vertical-ba
 - Score-entry screen on a qualifying natural finish + a high-score table view (console-side in `main.cyr`)
 - Tamper-detection — HMAC mismatch (-2) or bad magic/size (-1) → refuse, leave the in-memory table untouched, don't crash
 
-First milestone to USE the shared crates (ADR 0003): sankoch + sigil wired from the 6.0.1 toolchain snapshot via `[deps].stdlib`. 196 headless assertions + an out-of-band disk round-trip; DCE binary **454,352 B** (~4x — the crate cost, [note 002](../architecture/002-save-deps-binary-size.md)). Detail in [`CHANGELOG.md`](../../CHANGELOG.md) `[0.6.0]`.
+First milestone to USE the shared crates (ADR 0003): sankoch + sigil wired from the 6.0.1 toolchain snapshot via `[deps].stdlib`. 196 headless assertions + an out-of-band disk round-trip; DCE binary **454,352 B** (~4x — the crate cost at the time, [note 002](../architecture/002-save-deps-binary-size.md)). Detail in [`CHANGELOG.md`](../../CHANGELOG.md) `[0.6.0]`.
 
 **Acceptance**: high scores persist across sessions; editing the file by hand invalidates it; a legit clear path produces a score that matches a hand-calculated expectation. ✅ All verified (in-memory tests + disk round-trip; scores are `tier × 10` summed, hand-calculable).
 
 **Carried forward** (not blocking):
 - The score-entry + high-score screens are first-pass console UI (untested in CI, like the loop); their layout/feel + the game-over→menu flow land in M6.
-- Binary size (~4x) accepted as the honest cost of real compression + crypto.
+- ✅ Binary size (~4x), accepted then as the cost of real compression + crypto. *(0.9.3: 165,168 B for the whole game, 82,000 B of it for the save file. See [note 002](../architecture/002-save-deps-binary-size.md).)*
 
 ### M6 — Polish (v0.7.0) — ✅ shipped 2026-05-26
 

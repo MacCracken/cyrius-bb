@@ -4,6 +4,82 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.9.3] — 2026-12-24
+
+**Toolchain `6.7.18 → 6.7.24`, vani-core `1.2.10 → 1.3.2`, and a release binary
+86% smaller: 1,165,272 → 165,168 B.** No gameplay, picture, sound or save-format
+change on x86_64: every demo picture and sound file, the headless runs and the
+high-score file are byte-identical to 0.9.2's. One repair, for aarch64 builds.
+
+### Fixed
+- **On aarch64 the picture would have been drawn in the wrong place.** The
+  framebuffer blit moved to each row with a raw x86 `lseek` number, and that
+  number is `getxattr` on aarch64. The call failed unseen, so every row landed
+  where the last one ended. `src/present.cyr` now calls `sys_lseek`. Found by
+  building for aarch64 and reading the compiler's warnings; the project releases
+  x86_64 binaries only, so no published binary had it.
+
+### Changed
+- **Cyrius pin `6.7.18` → `6.7.24`** (`cyrius.cyml [package].cyrius`). `lib/`
+  re-vendored with `cyrius deps` from an empty folder: 56 modules, each
+  byte-identical to the 6.7.24 snapshot (62 before). The folded crates move with
+  it: **sankoch 2.8.9 → 2.10.2**, **sigil 3.13.15 → 3.14.9**.
+- **bayan is no longer a dependency.** sigil has its own 256-bit arithmetic since
+  3.14.0. `lib/bayan.cyr`, `lib/math.cyr` and `lib/unicode/` are gone.
+  `[deps].stdlib` also drops `thread_local`, `random`, `sys`, `ct` and `keccak`,
+  which sigil and sankoch include for themselves, and the entry points drop their
+  own include of `lib/thread_local.cyr`.
+- **`bench` is now declared**, in a new `[test]` scope, and so is vendored and
+  locked with the rest. Only `tests/cyrius-bb.bcyr` includes it. The manifest did
+  not name it before, and `lib/` did not hold it.
+- **vani-core `1.2.10` → `1.3.2`** (`vendor/vani-core.cyr`, copied from the tag;
+  the release 6.7.24 folds as `lib/vani.cyr`). The functions the game uses keep
+  their signatures and the ALSA ioctl numbers are the same.
+- **The save code calls sankoch's `zlib_compress` / `zlib_decompress` directly**,
+  not the `compress` / `decompress` dispatchers, which name every codec and so
+  kept all of them in the binary. The bytes written are the same.
+- **DCE binary: 1,165,272 → 165,168 B (-85.8%).** The toolchain and library move
+  gives 586,032 B, because `CYRIUS_DCE=1` now drops globals that no surviving code
+  names. The direct zlib calls give the rest. Plain build: 2,586,584 →
+  1,536,464 B. The `large static data` advisory is gone, and the build prints no
+  warnings. [Note 002](docs/architecture/002-save-deps-binary-size.md) is
+  rewritten with the new measurements.
+- Raw system call numbers in `src/` give way to the stdlib's names (`sys_read`,
+  `sys_ioctl`, `sys_nanosleep`, `xmkdir`), except for the exit line.
+- **Tests: 382 → 404 assertions.** The blit is tested for the first time, against
+  a regular file in place of the device. So are frame pacing, the save directory
+  (`hs_save_in`) and the encoder's output cap.
+- Docs that had fallen behind are brought up to date: README and SECURITY still
+  described 0.1.0, note 001 said compressed music was not possible without FFI
+  (shravan 2.12.7 decodes Opus, MP3 and FLAC), and the tooling log's open items
+  were run again on 6.7.24.
+
+### Known issues (older than this release, not changed here)
+- **The sound card is fixed at card 1 device 0**, as it has been since 0.8.0. On a
+  machine whose analog output has another number the game runs silent, without a
+  message. The dev box is one now: its ALC897 is card 2.
+  [Note 001](docs/architecture/001-no-ffi-audio.md) says how to find the number
+  and which two constants to change before a rebuild, and the console playtest
+  steps in `state.md` now begin the sound check with it.
+
+### Verified
+- `cyrius test tests/cyrius-bb.tcyr`: **404 / 404**, also under `--bounds`,
+  `CYRIUS_POISON=1` and aarch64 (qemu). `cyrius lint` on `src/`, `fmt --check` and
+  `deny` clean. `cyrius fuzz` clean, plain and `--poison`.
+- `cyrius vet` is not clean: it finds nothing missing, reports one untrusted file,
+  the vendored `vendor/vani-core.cyr`, and exits 1. It did the same at 0.9.2,
+  whose notes below call it clean.
+- Eight changes that undo or break the new and touched code each turn the suite
+  red. With the old seek, the blit test fails 12 checks on aarch64.
+- 1,500 random score tables encode to the same bytes as 0.9.2 writes, and each
+  build loads the other's files.
+- A full game (menu, play, game over, initials, save, table, quit) ran in a pty on
+  x86_64 and, under qemu, on aarch64. Both exited 0 with the terminal restored and
+  wrote the same `scores.cyb` as 0.9.2.
+- **Not verified:** the picture on a real console, sound on hardware (nothing was
+  played through the new vani-core), and feel. All stay with the console
+  playtest.
+
 ## [0.9.2] — 2026-11-08
 
 **Code audit sweep and repair.** All first-party code read twice, by independent

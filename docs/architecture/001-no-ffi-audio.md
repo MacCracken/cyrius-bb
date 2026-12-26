@@ -21,7 +21,7 @@ cyrius-bb has two hard rules that together box in how audio works:
   v4.10.3 with no `dist/shravan.cyr` bundle (see `cyrius.cyml` pending-deps);
   it needs an upstream toolchain bump + bundle before it can be wired.
   (True when this note was written. shravan has since shipped a bundle, at
-  2.9.3 as of 0.9.1; the synth stays self-rolled per ADR 0003.)
+  2.12.7 as of 0.9.3; the synth stays self-rolled per ADR 0003.)
 
 So, exactly as the renderer was self-rolled rather than waiting on mabda
 ([ADR 0003](../adr/0003-self-rolled-primitives.md)), audio is self-rolled
@@ -48,8 +48,8 @@ on bare stdlib.
   no device opens or the device refuses the format. The pure pieces (the
   retry policy, the ring shape) are unit-tested. Replaces the prior OSS
   `/dev/dsp` sink, which was silent on modern ALSA-only systems. Card/device
-  default to 1/0 (vani's verified analog target); edit the `SoundDev`
-  constants in `sound.cyr` per box.
+  are fixed at 1/0 (vani's verified analog target); edit the `SoundDev`
+  constants in `sound.cyr` per box (see the card-number gotcha below).
 - **Stream model.** The ring is fed only when a cue fires, so every cue ends
   with it running dry. The kernel then stops the stream (XRUN: the default
   `stop_threshold` is the ring size), and the next write fails `-EPIPE`, so
@@ -66,27 +66,39 @@ on bare stdlib.
 
 - **No sound server, no shim.** The vani ALSA sink needs no OSS shim /
   `padsp` (the prior `/dev/dsp` path was silent on modern ALSA-only
-  systems). It does need the card to itself and an unmuted codec mixer (the
-  last two gotchas below). In-game audio is still device-gated (no card ⇒
-  silent no-op, like `/dev/fb0` present); the WAV dump remains the
-  always-works fallback for confirming synthesis offline.
+  systems). It does need the right card number, the card to itself and an
+  unmuted codec mixer (the last three gotchas below). In-game audio is still
+  device-gated (no card ⇒ silent no-op, like `/dev/fb0` present); the WAV dump
+  remains the always-works fallback for confirming synthesis offline.
 - **No mixer yet.** Playback is fire-and-forget; concurrent SFX queue back
   to back in the ring rather than mix. A real voice mixer is a
   playtest-driven refinement, not an M4 requirement.
-- **No music.** Slot-loaded `.ogg` music (roadmap M4) needs an OGG Vorbis
-  decoder, which is infeasible without FFI / a decoder crate. Deferred; if
-  revisited, the format will be **WAV** (header-parseable with no decoder),
-  not OGG. The SFX-focused M4 acceptance ("audio adds to the feel") does
-  not depend on music.
+- **No music.** Slot-loaded `.ogg` music (roadmap M4) was put off because there
+  was no decoder without FFI. There is one now: shravan 2.12.7, tried
+  2026-12-24 on half-second test tones, decodes Opus in an Ogg file, MP3 and
+  FLAC, and refuses Vorbis in an Ogg file. What is left is the game's own: the
+  decision to take shravan (ADR 0003 asks for a new ADR), a mixer, since cues
+  queue in the ring one after another, and the music itself (ADR 0002). WAV
+  still needs no decoder at all. The SFX-focused M4 acceptance ("audio adds to
+  the feel") does not depend on music.
 - **Raw-hardware format.** vani opens the PCM device directly (no plug /
   resample layer), so the synth's format must be one the codec takes as-is.
-  The dev box's ALC897 (card 1) accepts only S16_LE / S32_LE, exactly 2
-  channels, at 44.1 kHz and up. It refused the 11025 Hz unsigned 8-bit mono
+  The dev box's ALC897 accepts only S16_LE / S32_LE, exactly 2 channels, at
+  44.1 kHz and up. It refused the 11025 Hz unsigned 8-bit mono
   this synth rendered through 0.8.3 with `-EINVAL`, which went unchecked, so
   the game was silent from 0.8.0 until the 2026-09-26 fix. 48 kHz S16 stereo
   is the HD-Audio baseline format. A device that refuses it leaves the
   game silent (`sound_open` closes it) rather than writing to an unconfigured
   PCM.
+- **The card number is fixed in the source, and it can be the wrong one.**
+  `SoundDev` names card 1 device 0. ALSA hands out card numbers as the drivers
+  register, so they depend on which devices a machine has. The ALC897 on the
+  dev box was card 1 when it was probed. At the 0.9.3 cut it was card 2: a USB
+  audio device was card 0, and card 1 held the HDMI outputs and had no device 0.
+  The game then has nothing to open and runs silent, without a message.
+  `/proc/asound/pcm` lists what is there: a line that starts `02-00: ALC897
+  Analog` and has `playback` in it is card 2 device 0. Put the two numbers in
+  `SND_CARD` and `SND_DEVICE` and rebuild.
 - **The codec's own mixer still applies.** A raw hw PCM bypasses PipeWire's
   volume, not the codec's amps. With no desktop session on the seat, nothing
   may have set them. On the dev box with only the login greeter active, the

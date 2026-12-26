@@ -93,7 +93,7 @@ fn sound_set_sw_silence(dev, period_frames, buffer_frames): i64 {
     store64(&swp + SWP_STOP_THRESHOLD, buffer_frames);
     store64(&swp + SWP_SILENCE_THRESHOLD, buffer_frames);
     store64(&swp + SWP_SILENCE_SIZE, buffer_frames);
-    return syscall(SYS_IOCTL, audio_fd(dev), SNDRV_PCM_IOCTL_SW_PARAMS, &swp);
+    return sys_ioctl(audio_fd(dev), SNDRV_PCM_IOCTL_SW_PARAMS, &swp);
     #endif
 }
 

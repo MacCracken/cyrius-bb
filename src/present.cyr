@@ -7,12 +7,13 @@
 # so it renders correctly on a normal console (e.g. 1920x1080) rather than
 # filling only the top-left corner.
 #
-# Environment-specific and NOT unit-tested — there is no writable
-# framebuffer under a desktop (X/Wayland) session, so this is exercised
-# only during real play on a Linux text console. Degrades gracefully: if
+# Environment-specific: there is no writable framebuffer under a desktop
+# (X/Wayland) session, so opening and probing the device is exercised only
+# during real play on a Linux text console. Degrades gracefully: if
 # /dev/fb0 will not open, or isn't a 32-bpp mode at least as big as the
 # surface, blits become no-ops and the game still runs the simulation +
-# input. The pure geometry helpers are unit-tested. Requires framebuf.cyr.
+# input. The geometry helpers are unit-tested, and so is the blit, against
+# a regular file in place of the device. Requires framebuf.cyr.
 
 enum FbIoctl {
     FBIOGET_VSCREENINFO = 0x4600;
@@ -74,8 +75,8 @@ fn fb_present_open(f): i64 {
     var h = fb_h(f);
     var vinfo = alloc(256);
     var finfo = alloc(256);
-    if (syscall(16, present_fd, FBIOGET_VSCREENINFO, vinfo) < 0) { return fb_present_refuse(); }
-    if (syscall(16, present_fd, FBIOGET_FSCREENINFO, finfo) < 0) { return fb_present_refuse(); }
+    if (sys_ioctl(present_fd, FBIOGET_VSCREENINFO, vinfo) < 0) { return fb_present_refuse(); }
+    if (sys_ioctl(present_fd, FBIOGET_FSCREENINFO, finfo) < 0) { return fb_present_refuse(); }
     var xres = load32(vinfo + 0);
     var yres = load32(vinfo + 4);
     if (present_usable(xres, yres, load32(vinfo + 24), w, h) == 0) { return fb_present_refuse(); }
@@ -92,7 +93,7 @@ fn fb_present_open(f): i64 {
     # clear the screen to black once (best-effort)
     var blank = alloc(stride);
     memset(blank, 0, stride);
-    syscall(8, present_fd, present_offset(0, 0, 0, present_yoff, present_xoff, stride), 0);
+    sys_lseek(present_fd, present_offset(0, 0, 0, present_yoff, present_xoff, stride), 0); # SEEK_SET
     var ry = 0;
     while (ry < yres) {
         file_write(present_fd, blank, stride);
@@ -138,7 +139,7 @@ fn fb_present_blit(f): i64 {
         vy = 0;
         while (vy < s) {
             fboff = present_offset(sy * s + vy, present_oy, present_ox, present_yoff, present_xoff, present_stride);
-            syscall(8, present_fd, fboff, 0); # lseek SEEK_SET
+            sys_lseek(present_fd, fboff, 0); # SEEK_SET
             file_write(present_fd, present_row, rowbytes);
             vy = vy + 1;
         }

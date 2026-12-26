@@ -19,14 +19,15 @@ Same shape as [cyrius-doom](https://github.com/MacCracken/cyrius-doom), [cyrius-
 
 ## Dependencies
 
-**Bare Cyrius stdlib — zero external deps.** Per [ADR 0003](docs/adr/0003-self-rolled-primitives.md), cyrius-bb tools its own primitives (fixed-point math, collision, game loop, framebuffer, input) rather than depending on the heavier game stack, following the proven cyrius-doom pattern. An Atari-scope brick-breaker doesn't need an ECS engine or a rigid-body physics crate.
+**The Cyrius toolchain and nothing to fetch.** Per [ADR 0003](docs/adr/0003-self-rolled-primitives.md), cyrius-bb tools its own primitives (fixed-point math, collision, game loop, framebuffer, input, sound synthesis) rather than depending on the heavier game stack, following the proven cyrius-doom pattern. An Atari-scope brick-breaker doesn't need an ECS engine or a rigid-body physics crate.
 
-Two first-party crates are earmarked for later milestones (commented out in `cyrius.cyml` until then):
+Three first-party libraries are used where rolling our own would be wrong:
 
-| Crate | Purpose | When |
-|-------|---------|------|
-| [sankoch](https://github.com/MacCracken/sankoch) | High-score file compression | M5 |
-| [sigil](https://github.com/MacCracken/sigil) | High-score integrity hash | M5 |
+| Crate | Purpose | How it gets here |
+|-------|---------|------------------|
+| [sankoch](https://github.com/MacCracken/sankoch) | High-score file compression (zlib) | Toolchain snapshot, `[deps].stdlib` |
+| [sigil](https://github.com/MacCracken/sigil) | High-score integrity hash (HMAC-SHA256) | Toolchain snapshot, `[deps].stdlib` |
+| [vani](https://github.com/MacCracken/vani) | ALSA playback, by direct ioctl | One committed file, [`vendor/`](vendor/README.md) |
 
 Deferred to later, more in-depth projects (not this one): [mabda](https://github.com/MacCracken/mabda) (GPU), [kiran](https://github.com/MacCracken/kiran) (engine), [impetus](https://github.com/MacCracken/impetus) (physics).
 
@@ -37,14 +38,16 @@ No C. No FFI. Cyrius stdlib end to end.
 ```sh
 cyrius deps
 cyrius build src/main.cyr build/cyrius-bb
-cyrius test tests/cyrius-bb.tcyr        # 84 assertions, headless + deterministic
+cyrius test tests/cyrius-bb.tcyr        # 404 assertions, headless
 ./build/cyrius-bb 90                    # headless smoke: step 90 ticks, dump a PPM, print score
-./build/cyrius-bb                       # interactive (Linux console — a/d move, q quits)
+./build/cyrius-bb                       # interactive (Linux text console)
 ```
 
 ## Status
 
-**0.1.0 released; M1 (playable loop) on the dev tip.** The full game runs headless and deterministic — ball/paddle/brick physics, paddle english, scoring, lives, level-clear/game-over — plus a self-rolled offscreen renderer (with a `/dev/fb0` present for console play) and raw-tty input. Built on bare stdlib per [ADR 0003](docs/adr/0003-self-rolled-primitives.md). Remaining M1 polish: a HUD and on-console `/dev/fb0` verification. See [`docs/development/roadmap.md`](docs/development/roadmap.md).
+**Milestones M0–M6 have shipped; v1.0 waits on a full playtest on a real Linux console.** The game has five original levels, a title menu, pause, square-wave sound effects with a mute key, a depth-layered renderer and a tamper-evident high-score table. It draws to `/dev/fb0`, so it plays on a Linux text console, not in a desktop terminal window. `a` / `d` or the arrows move, `p` pauses, `m` mutes and `q` quits. The simulation is deterministic and runs headless.
+
+Current version, sizes and what is still unverified: [`docs/development/state.md`](docs/development/state.md). What comes next: [`docs/development/roadmap.md`](docs/development/roadmap.md).
 
 ## License
 

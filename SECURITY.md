@@ -22,8 +22,9 @@ cyrius-bb is a single-player game with a deliberately small attack surface:
 - **The sandbox is not ours to manage.** Per the AGNOS security model,
   **kavach owns the sandbox, not the application.** cyrius-bb does not roll its
   own security boundary; report sandbox-escape concerns against kavach.
-- **Upstream-stack vulnerabilities** (the Cyrius stdlib, mabda, kiran, impetus,
-  shravan, sankoch, sigil) belong in their respective repositories. If such a
+- **Upstream vulnerabilities** (the Cyrius stdlib, sankoch, sigil, and vani,
+  whose ALSA shim is committed as `vendor/vani-core.cyr`) belong in their
+  respective repositories. If such a
   bug affects cyrius-bb users specifically, flag it here and we will harden the
   call site, document the workaround, or both.
 
@@ -31,19 +32,19 @@ cyrius-bb is a single-player game with a deliberately small attack surface:
 
 The only places external data enters the game:
 
-1. **High-score save file** — `~/.cyrius-bb/scores.cyb` (planned for M5):
-   sankoch-decompressed and **sigil-integrity-verified** on load. A hash
-   mismatch means a corrupted or hand-edited save — cyrius-bb **refuses to
-   load it and does not crash**. Tamper detection is a correctness requirement,
-   not a best-effort.
-2. **Optional user-supplied music** — `~/.cyrius-bb/music/<level>.ogg`
-   (planned for M4): validated before decode; silent-by-default if absent. No
-   path traversal — file paths from the data dir are validated, no `../`
-   escape.
-3. **Command-line arguments** — bounds- and range-checked before use.
+1. **High-score save file** — `~/.cyrius-bb/scores.cyb`: decompressed (sankoch
+   zlib, output capped at 256 bytes) and then **HMAC-SHA256-verified** (sigil).
+   A mismatch means a corrupted or hand-edited save — cyrius-bb **refuses to
+   load it and does not crash**. The key is embedded in the game, so the file is
+   tamper-evident, not tamper-proof.
+2. **The terminal** — bytes on stdin go through one decoder, `input_feed`.
+3. **Command line** — one argument, a tick count for the headless run.
+4. **The environment** — `HOME` says where the save file lives, at the player's
+   own privilege.
 
-Every `var buf[N]` is bounded (N is **bytes**); no `sys_system()` with
-unsanitized input.
+The save decoder and the input decoder are fuzzed in CI. The game loads no
+other files: there is no user-supplied music (see
+[note 001](docs/architecture/001-no-ffi-audio.md)). It runs no other program.
 
 ## Supported Versions
 

@@ -5,7 +5,7 @@ description = "Break-breaker — 2.5D brick-breaker in Cyrius. Homage to Breakou
 license = "GPL-3.0-only"
 repository = "https://github.com/MacCracken/cyrius-bb"
 language = "cyrius"
-cyrius = "6.7.18"
+cyrius = "6.7.24"
 
 # cyrius-bb ("break-breaker") is a 2.5D brick-breaker reimplementation-
 # from-observation in Cyrius. 50-year-anniversary homage to Breakout
@@ -20,13 +20,13 @@ cyrius = "6.7.18"
 # novel engineering gate to clear.
 #
 # Dep chain:
-#   mabda     — GPU rendering (2.5D sprite + depth composition)              [available]
-#   hisab     — vector / transform math                                      [Cyrius, dist bundle at 3.4.1; not wired]
-#   sankoch   — save-file / high-score compression                           [available]
-#   sigil     — high-score integrity hash                                    [available]
+#   mabda     — GPU rendering (2.5D sprite + depth composition)              [Cyrius, dist bundle at 4.5.4; not wired]
+#   hisab     — vector / transform math                                      [Cyrius, dist bundle at 3.6.0; not wired]
+#   sankoch   — save-file / high-score compression                           [wired, from the toolchain snapshot]
+#   sigil     — high-score integrity hash                                    [wired, from the toolchain snapshot]
 #   kiran     — game engine (ECS, scene hierarchy, input)                    [Rust → port pending]
-#   impetus   — physics (ball bounce, paddle collision, brick destruction)   [Rust → port pending]
-#   shravan   — audio (sound effects, level music)                           [Cyrius, dist bundle at 2.9.3; not wired]
+#   impetus   — physics (ball bounce, paddle collision, brick destruction)   [Cyrius, dist bundle at 2.1.0; not wired]
+#   shravan   — audio (sound effects, level music)                           [Cyrius, dist bundle at 2.12.7; not wired]
 #
 # Original-assets policy: per ADR 0002, all art and sound are new work,
 # public-domain reference material, or commissioned with clear license.
@@ -50,39 +50,26 @@ stdlib = [
     "hashmap",
     "process",
     "thread",
-    # thread_local was auto-pulled with `thread` at 6.0.1; 6.2.2's resolver
-    # no longer transitively includes it, so list it explicitly — sigil's
-    # HMAC path calls thread_local_get/set (else the linker warns undefined).
-    "thread_local",
-    # random = kernel CSPRNG (getrandom). 6.3.x sigil's HMAC/nonce path
-    # calls random_bytes (the 6.2.2 sigil did not); cyrius 6.3.2 made a
-    # reachable undefined-fn call a hard build error, so list it explicitly.
-    "random",
-    # sys = system introspection (uname/sysinfo). sigil's agnosys_uname has
-    # called lib/sys.cyr's sys_uname since 3.12.18 (the 3.12.16 sigil used a
-    # raw syscall); unlisted, the build warns `undefined function 'sys_uname'`
-    # and that call compiles to a trap. Must precede sigil.
-    "sys",
     "fnptr",
     "chrono",
     "tagged",
     "assert",
     # M5 high-score save file (ADR 0003 — use the crates, don't self-roll
-    # zip/crypto). sankoch = compression, sigil = integrity hash. Both are
-    # bundled in the 6.0.1 toolchain snapshot, so they resolve from the
-    # pinned lib with no git fetch. freelist (sigil's allocator) + bigint /
-    # ct / keccak (sigil's signature-path deps) are pulled in so the build
-    # stays warning-free; the signature code itself is unused here.
-    # (bigint/u128 were carved out of stdlib into the bayan bundle in
-    # 6.1.x slot 25 — canonical bayan_* API; sigil's bignum dep is now
-    # satisfied by the bayan bundle, which folds in json/toml/csv/base64.)
+    # zip/crypto). sankoch = compression, sigil = integrity hash. Both ship
+    # in the toolchain snapshot, so they resolve from the pinned lib with no
+    # git fetch. Each includes what it needs itself (sigil: thread_local,
+    # random, sys, ct, keccak, ...), so its own leaves are not listed here;
+    # `cyrius deps` vendors them into lib/ all the same. bayan is not among
+    # them since sigil 3.14.0. freelist is listed because main calls fl_init.
     "freelist",
-    "bayan",
-    "ct",
-    "keccak",
     "sankoch",
     "sigil",
 ]
+
+# bench is the harness tests/cyrius-bb.bcyr includes. Test scope only: it is
+# vendored and locked with the rest, and never part of a game build.
+[test]
+stdlib = ["bench"]
 
 # mabda (GPU rendering) deferred per ADR 0003 — cyrius-bb self-rolls its
 # renderer (src/framebuf.cyr + src/render.cyr) on a /dev/fb0 framebuffer.
@@ -90,38 +77,38 @@ stdlib = [
 # path. Kept here (commented) so the wiring is one uncomment away.
 # [deps.mabda]
 # git = "https://github.com/MacCracken/mabda.git"
-# tag = "4.2.0"
+# tag = "4.5.4"
 # modules = ["dist/mabda.cyr"]
 
 # sankoch (compression) + sigil (integrity hash) are the M5 high-score
 # save-file deps (ADR 0003 — we use them, don't self-roll crypto/zip).
-# WIRED at M5: both ship in the 6.0.1 toolchain lib snapshot, so they are
+# WIRED at M5: both ship in the toolchain's lib snapshot, so they are
 # consumed via the [deps].stdlib list above (resolves from the pinned lib,
 # no network) rather than these git blocks. The git-source coordinates are
 # kept here for reference — switch to them if a future toolchain drops the
-# bundled copies. Tags track what the pinned 6.7.18 snapshot folds: sankoch
-# 2.8.9, sigil 3.13.15. The snapshot copy wins over a same-named [deps.*]
+# bundled copies. Tags track what the pinned 6.7.24 snapshot folds: sankoch
+# 2.10.2, sigil 3.14.9. The snapshot copy wins over a same-named [deps.*]
 # block, so switching means dropping the name from [deps].stdlib too.
 # [deps.sankoch]
 # git = "https://github.com/MacCracken/sankoch.git"
-# tag = "2.8.9"
+# tag = "2.10.2"
 # modules = ["dist/sankoch.cyr"]
 #
 # [deps.sigil]
 # git = "https://github.com/MacCracken/sigil.git"
-# tag = "3.13.15"
+# tag = "3.14.9"
 # modules = ["dist/sigil.cyr"]
 
 # ── Pending deps: not wired ──────────────────────────────────────────
-# kiran and impetus are Rust today; they need porting to Cyrius before
-# they can be consumed here. hisab and shravan do ship dist/ bundles now
-# (tags below), but cyrius-bb self-rolls that math and audio per ADR 0003.
+# kiran is Rust today and needs porting to Cyrius before it can be consumed
+# here. hisab, impetus and shravan ship dist/ bundles (tags below), but
+# cyrius-bb self-rolls that math, physics and audio per ADR 0003.
 #
 # Uncomment a block only once a decision to wire that dep has been made.
 #
 # [deps.hisab]
 # git = "https://github.com/MacCracken/hisab.git"
-# tag = "3.4.1"
+# tag = "3.6.0"
 # modules = ["dist/hisab.cyr"]
 #
 # [deps.kiran]
@@ -131,10 +118,10 @@ stdlib = [
 #
 # [deps.impetus]
 # git = "https://github.com/MacCracken/impetus.git"
-# tag = "TBD"
+# tag = "2.1.0"
 # modules = ["dist/impetus.cyr"]
 #
 # [deps.shravan]
 # git = "https://github.com/MacCracken/shravan.git"
-# tag = "2.9.3"
+# tag = "2.12.7"
 # modules = ["dist/shravan.cyr"]

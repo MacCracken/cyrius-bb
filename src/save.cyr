@@ -11,7 +11,7 @@
 #   [0]   "CYBB"                 magic (4 bytes)
 #   [4]   HMAC-SHA256            of the *plaintext* payload (32 bytes)
 #   [36]  plain_len              u32 LE (4 bytes)
-#   [40]  zlib(payload)          sankoch FORMAT_ZLIB
+#   [40]  zlib(payload)          sankoch zlib_compress
 # Tamper detection: any hand-edit changes the compressed bytes (-> the
 # decompressed payload, or its HMAC) — and the HMAC can't be recomputed
 # without the embedded key — so load refuses a mismatch instead of
@@ -20,8 +20,13 @@
 #
 # The table ops + encode/decode are pure (buffer-only), so they are
 # unit-tested headless; file I/O is the thin save/load wrapper.
-# Requires sigil (sha256/hmac), sankoch (compress), freelist (fl_init),
+# Requires sigil (sha256/hmac), sankoch (zlib), freelist (fl_init),
 # and stdlib io/string — all auto-included via cyrius.cyml.
+#
+# sankoch is called by codec, not through its compress / decompress
+# dispatchers: those name every codec it has, so dead-code removal keeps
+# all of them for a file that only ever holds zlib. See
+# docs/architecture/002-save-deps-binary-size.md.
 
 enum Score {
     HS_MAX = 10;     # top-10
@@ -168,7 +173,7 @@ fn hs_encode(t, out, cap): i64 {
     var plen = hs_serialize(t, &plain);
     var mac[32];
     hmac_sha256(save_key(), strlen(save_key()), &plain, plen, &mac);
-    var clen = compress(FORMAT_ZLIB, &plain, plen, out + 40, cap - 40);
+    var clen = zlib_compress(&plain, plen, out + 40, cap - 40);
     if (clen < 0) { return clen; }
     store8(out + 0, 67); # 'C'
     store8(out + 1, 89); # 'Y'
@@ -198,7 +203,7 @@ fn hs_decode(t, buf, len): i64 {
     if (plen < 2) { return 0 - 1; }
     if (plen > 200) { return 0 - 1; }
     var plain[256];
-    var got = decompress(FORMAT_ZLIB, buf + 40, len - 40, &plain, 256);
+    var got = zlib_decompress(buf + 40, len - 40, &plain, 256);
     if (got != plen) { return 0 - 1; }
     var mac[32];
     hmac_sha256(save_key(), strlen(save_key()), &plain, plen, &mac);
@@ -238,15 +243,19 @@ fn hs_save_to(t, path): i64 {
     return n;
 }
 
-# Persist the table. Best-effort mkdir of ~/.cyrius-bb (ignores EEXIST).
+# Write the table to `path` in the directory `dir`, making the directory
+# first if it is missing. The mkdir is best-effort: "it exists already" is
+# the usual answer, and any real trouble fails the write that follows.
 # Returns bytes written, or negative on error.
-fn hs_save(t): i64 {
-    var dir = hs_dir();
-    if (dir != 0) { syscall(83, dir, 493); } # mkdir 0755
-    var path = hs_path();
+fn hs_save_in(t, dir, path): i64 {
     if (path == 0) { return 0 - 1; }
+    xmkdir(dir, 493); # 0755
     return hs_save_to(t, path);
 }
+
+# Persist the table to ~/.cyrius-bb/scores.cyb. Returns bytes written, or
+# negative on error.
+fn hs_save(t): i64 { return hs_save_in(t, hs_dir(), hs_path()); }
 
 # Load the table. Returns 0 ok; 1 if there is no file yet (first run —
 # not an error); -1 corrupt; -2 tampered. The table is untouched on any

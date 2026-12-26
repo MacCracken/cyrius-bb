@@ -50,9 +50,9 @@ jobs:
           echo "CYRIUS_HOME=$HOME/.cyrius" >> $GITHUB_ENV
 
       - name: Lock file present
-        # cyrius.lock is the supply-chain integrity anchor for the
-        # [deps.mabda] / [deps.sankoch] / [deps.sigil] git deps. Must be
-        # committed; --verify against a freshly-created lock is meaningless.
+        # cyrius.lock is the supply-chain integrity anchor for everything in
+        # lib/, sankoch and sigil included. Must be committed; --verify
+        # against a freshly-created lock is meaningless.
         run: |
           test -f cyrius.lock || {
             echo "::error::cyrius.lock missing — supply-chain integrity requires this committed"

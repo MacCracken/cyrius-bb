@@ -1,15 +1,15 @@
 # vendor/
 
-Third-party single-file snapshots that are **deliberately committed**
-(unlike `lib/`, the regenerable stdlib snapshot, which is gitignored).
+Single-file snapshots of other first-party libraries, copied in by hand.
+(`lib/` is committed too, but `cyrius deps` writes it and CI checks it.)
 
 ## `vani-core.cyr`
 
 - **Source**: [vani](https://github.com/MacCracken/vani) `dist/vani-core.cyr`
   (the `core` profile — the playback-only ALSA PCM shim: the `audio_*` API).
-- **Version**: 1.2.10, copied from the vani `1.2.10` tag, the latest release
-  and the one the 6.7.18 toolchain folds as `lib/vani.cyr` (vani pins cyrius
-  6.7.5; we build on 6.7.18).
+- **Version**: 1.3.2, copied from the vani `1.3.2` tag, the release the 6.7.24
+  toolchain folds as `lib/vani.cyr`. In the newer vani 1.3.4 this file differs
+  in its version line only.
 - **Consumed by**: `src/sound.cyr`, via `audio_open_playback`,
   `audio_set_params_fmt` (explicit `SND_PCM_FORMAT_S16_LE`; vani ≥ 1.2.0),
   `audio_prepare`, `audio_write`, `audio_drain` and `audio_close`. It also

@@ -4,25 +4,26 @@ Captured 2026-04-26 while wiring `cyrius.cyml` deps for cyrius-bb.
 Dogfood targets: `cyrius`, `owl`, `cyim`. This is a running log —
 append, don't rewrite.
 
-**Toolchain at last sweep:** cyrius 5.7.11 + cyim 1.1.3 + owl 1.1.6.
-**Pin now at cyrius 6.0.1** (bumped 2026-05-25) — the open `cyrius deps` items below have **not** yet been re-swept against 6.0.1; carried forward pending a real re-run.
+**Toolchain at last sweep:** cyrius 6.7.24 + cyim 1.14.0 (2026-12-24). owl was
+last swept at 1.1.6. The entries below are as they were written; the status
+table and the log at the end are current.
 
 ## Status
 
 | ID  | Area         | Title                                                | Severity | Status |
 |-----|--------------|------------------------------------------------------|----------|--------|
-| P1  | cyrius deps  | resolver doesn't validate `modules` paths            | HIGH     | ❌ open |
-| P2  | cyrius deps  | `cyrius deps --help` runs the resolver               | MED-docs | ❌ open |
-| P3  | cyrius deps  | `cyrius deps` not in top-level help                  | MED-docs | ❌ open |
+| P1  | cyrius deps  | resolver doesn't validate `modules` paths            | HIGH     | ✅ fixed (seen on cyrius 6.7.24) |
+| P2  | cyrius deps  | `cyrius deps --help` runs the resolver               | MED-docs | ✅ fixed (seen on cyrius 6.7.24) |
+| P3  | cyrius deps  | `cyrius deps` not in top-level help                  | MED-docs | ✅ fixed (seen on cyrius 6.7.24) |
 | P4  | cyrius deps  | first-resolve count off-by-one                       | LOW      | ✅ fixed in cyrius 5.7.8 |
-| P5  | cyrius deps  | lockfile not auto-generated                          | MED      | ❌ open — paired with P8 |
-| P6  | mabda / docs | soorat absent from cyrius-bb dep-chain docs          | project  | ❌ open (project-side) |
-| P7  | mabda        | `gpu_err_name` returns description, not symbolic name | LOW     | ❌ open |
-| P8  | cyrius deps  | `cyrius deps --lock` regressed from cold             | HIGH     | 🆕 new since cyrius 5.7.8 — paired with P5 |
+| P5  | cyrius deps  | lockfile not auto-generated                          | MED      | ✅ fixed (seen on cyrius 6.7.24) |
+| P6  | mabda / docs | soorat absent from cyrius-bb dep-chain docs          | project  | ✅ closed — ADR 0003 defers it by name |
+| P7  | mabda        | `gpu_err_name` returns description, not symbolic name | LOW     | ❌ open (still so in mabda 4.5.4) |
+| P8  | cyrius deps  | `cyrius deps --lock` regressed from cold             | LOW (was HIGH) | ❌ open — with no `lib/` it still writes an empty lock and exits 0; plain `cyrius deps` is the way now |
 | —   | owl          | head/tail idiom undocumented                         | LOW      | ✅ fixed in owl 1.1.6 |
 | —   | cyim         | no multi-edit-in-one-call mode                       | LOW      | ✅ fixed in cyim 1.1.2 |
 | —   | cyim         | multiple `--expect=` flags — semantics unclear       | LOW      | ✅ fixed in cyim 1.1.3 (rejected with `duplicate flag`) |
-| —   | cyim         | `--grep` is literal substring; needs `--find` regex + `--regex=<flavor>` | LOW      | ❌ open (design agreed 2026-04-26) |
+| —   | cyim         | `--grep` is literal substring; needs `--find` regex + `--regex=<flavor>` | LOW      | ✅ done — `cyim --grep --regex=<flavor>` (seen on cyim 1.14.0; no separate `--find`) |
 
 **Severity legend.** HIGH = silent corruption or multi-hour debug
 trap. MED = workflow blocker with workaround, or discoverability
@@ -422,3 +423,28 @@ meaningless. Workaround adopted in `.github/workflows/ci.yml` (mirrors
 cyrius-doom): run `--verify` only when the committed lock has entries,
 else emit a `::warning::` and skip. Drop the guard once the upstream
 lockfile-writer fix lands. P1/P2/P3/P5 still pending a real re-sweep.
+
+### 2026-12-24 — re-swept against cyrius 6.7.24 + cyim 1.14.0
+
+Every open repro was run again. Nothing in between was swept, so "fixed" says
+that it works on this version, not when it was repaired.
+
+- ✅ **P1** — a `modules` entry that is not in the tag stops the resolve:
+  `error: [deps.hisab] modules entry "dist/hisab.cyr" not found at tag 2.2.0`,
+  exit 1.
+- ✅ **P2** — `cyrius deps --help` prints help and resolves nothing.
+- ✅ **P3** — `deps` is in the top-level help, under "Project & dependencies".
+- ✅ **P5** — plain `cyrius deps` writes `cyrius.lock` from cold. `--no-lock`
+  opts out.
+- ❌ **P8** — with a populated `lib/`, `cyrius deps --lock` re-hashes it and gives
+  back the same lock. With no `lib/` it prints `0 deps locked`, overwrites a full
+  57-line lock with a one-line one and exits 0. The help now says what `--lock`
+  does ("re-hash lib/ into cyrius.lock"), plain `cyrius deps` covers the cold
+  case, and `cyrius deps --locked`, which CI runs, fails on the empty lock. LOW
+  now.
+- ✅ **P6** — closed by [ADR 0003](../adr/0003-self-rolled-primitives.md), which
+  names soorat among the deferred crates; state.md does too. soorat has a Cyrius
+  port now (2.0.1).
+- ❌ **P7** — unchanged in mabda 4.5.4. This project does not use mabda.
+- ✅ **cyim regex search** — `cyim --grep --regex=ere '^X' <file>` finds only the
+  line that starts with X.
